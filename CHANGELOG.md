@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.1] - 2026-12-11
+
+### Fixed
+
+- A notification from the adapter that acpc does not handle is ignored. Current claude-agent-acp and codex-acp send the draft ACP `auth/status_update` after `initialize`, and each one printed a `Method not found` traceback: on stderr in `agents check` and other direct runs, in the daemon log otherwise
+
 ## [1.3.0] - 2026-11-23
 
 ### Added
@@ -130,6 +136,7 @@
 - `log --max-output` truncation is reported on stderr instead of as a fake event inside the stream
 - Shipped `claude` and `codex` adapter facts refreshed to what the vendors currently support
 
+[1.3.1]: https://github.com/DamianPala/acpc/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/DamianPala/acpc/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/DamianPala/acpc/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/DamianPala/acpc/compare/v1.1.1...v1.2.0
