@@ -190,6 +190,23 @@ session_state() {
     json_field "$LAST_OUT" '.status'
 }
 
+wait_for_log_text() {
+    # wait_for_log_text <id> <text> [timeout-s]: poll the prose log until it holds <text>
+    local id="$1" text="$2" timeout_s="${3:-15}" start now
+    start=$(date +%s)
+    while true; do
+        run_acpc log "$id" --prose --since 0
+        if [[ "$LAST_OUT" == *"$text"* ]]; then
+            return 0
+        fi
+        now=$(date +%s)
+        if ((now - start >= timeout_s)); then
+            return 1
+        fi
+        sleep 0.5
+    done
+}
+
 wait_for_state() {
     # wait_for_state <id> <want-state> [timeout-s]
     local id="$1" want="$2" timeout_s="${3:-15}" start now state
@@ -892,7 +909,11 @@ if begin_section S08-views "status list/detail, log default/--since/--limit/--pr
         assert_eq "the wait-new probe stops cleanly" "0" "$LAST_RC"
         poll_slow1
 
-        # Snippet vs prose on the long (>200 chars) mid-run message
+        # Snippet vs prose on the long (>200 chars) mid-run message. It is the
+        # slow scenario's 19th step, about 38s in; a fast machine gets here
+        # sooner, so wait for it instead of racing it.
+        wait_for_log_text "$SLOW1_ID" "will confirm that before touching any source." 75 ||
+            fail "SLOW1 never logged its long message within 75s"
         run_acpc log "$SLOW1_ID" --since 0
         assert_not_contains "default view truncates the long msg" "$LAST_OUT" \
             "will confirm that before touching any source."
