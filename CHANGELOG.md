@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2] - 2026-12-11
+
+### Fixed
+
+- The shipped `codex` adapter names models Codex serves today: presets are `fast` (`gpt-6-luna`), `standard` (`gpt-6.1-terra`) and `max` (`gpt-6.2-sol`), and their effort rows reach `max`. Codex rejects the old `gpt-5.6-terra` and `gpt-5.6-sol`, so `run codex` and `agents check codex` failed on an install without local entries
+- The shipped `agy` adapter's `fast` preset is `gemini-4-hydrogen`: `gemini-3.8-flash` left the catalogue and `--model fast` failed with `Unknown model ID`. The effort rows follow the catalogue: `gemini-4-carbon` in, `gemini-4-argon` and `gemini-3.8-flash` out
+
 ## [1.3.1] - 2026-12-11
 
 ### Fixed
@@ -136,6 +143,7 @@
 - `log --max-output` truncation is reported on stderr instead of as a fake event inside the stream
 - Shipped `claude` and `codex` adapter facts refreshed to what the vendors currently support
 
+[1.3.2]: https://github.com/DamianPala/acpc/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/DamianPala/acpc/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/DamianPala/acpc/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/DamianPala/acpc/compare/v1.2.0...v1.2.1
