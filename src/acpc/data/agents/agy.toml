@@ -25,12 +25,13 @@ tools_via = "none"
 # (gemini-4-neon-high); the config-option route is the one used.
 effort_config_id = "thought_level"
 
-# Levels per model as the 2026-11-23 catalogue lists them (Google AI Pro).
+# Levels per model as the 2026-12-11 catalogue lists them (Google AI Pro,
+# agy 1.5.29). gemini-4-argon and gemini-3.8-flash left the catalogue: the
+# adapter answers "Unknown model ID" for both.
 [effort_by_model]
 "gemini-4-neon" = ["low", "medium", "high", "xhigh"]
 "gemini-4-hydrogen" = ["low", "medium", "high", "xhigh"]
-"gemini-4-argon" = ["low", "medium", "high"]
-"gemini-3.8-flash" = ["low", "medium", "high"]
+"gemini-4-carbon" = ["low", "medium", "high"]
 
 # Ids from discovery (3 advertised). Measured 2026-11-23 on agy 1.5.15 with
 # gemini-3.8-flash, one turn per row, in a scratch git repository:
@@ -55,7 +56,8 @@ plan = { grants = "read", delegates = true, selectable = false }
 
 [presets]
 # Live catalogue 2026-11-23: gemini-4-neon at high is the vendor's default.
-# A model pin was proven on the wire with gemini-3.8-flash at low.
-fast = { model = "gemini-3.8-flash", effort = "medium" }
+# fast moved to gemini-4-hydrogen on 2026-12-11, when gemini-3.8-flash left the
+# catalogue; one turn at low accepted on agy 1.5.29.
+fast = { model = "gemini-4-hydrogen", effort = "medium" }
 standard = { model = "gemini-4-neon", effort = "high" }
 max = { model = "gemini-4-neon", effort = "xhigh" }

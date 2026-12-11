@@ -56,6 +56,12 @@ def test_shipped_adapter_facts_and_presets_are_available(tmp_path: Path) -> None
     )
     assert claude.presets["max"].model == "claude-opus-5-5"
     assert claude.allowed_efforts("claude-opus-5-5")[0] == ("low", "medium", "high", "xhigh", "max")
+    assert {name: (preset.model, preset.effort) for name, preset in codex.presets.items()} == {
+        "fast": ("gpt-6-luna", "high"),
+        "standard": ("gpt-6.1-terra", "xhigh"),
+        "max": ("gpt-6.2-sol", "xhigh"),
+    }
+    assert registry.resolve_call("codex").model == "gpt-6.1-terra"
     assert codex.presets["standard"].effort == "xhigh"
     assert claude.presets["fast"].model == "claude-haiku-5-5"
     assert claude.presets["fast"].effort == "low"
@@ -875,19 +881,19 @@ def test_shipped_claude_haiku_rejects_effort_and_sonnet_accepts_high(
 
 def test_shipped_codex_preset_rows_reject_unsupported_efforts(tmp_path: Path) -> None:
     registry = AgentRegistry(tmp_path / "agents")
-    expected = ("low", "medium", "high", "xhigh")
+    expected = ("low", "medium", "high", "xhigh", "max")
     codex = registry.resolve("codex")
     assert codex.effort_by_model == {
-        "gpt-5.6-luna": expected,
-        "gpt-5.6-terra": expected,
-        "gpt-5.6-sol": expected,
-        "gpt-6-astra": ("low", "medium", "high", "xhigh", "max"),
+        "gpt-6-luna": expected,
+        "gpt-6.1-terra": expected,
+        "gpt-6.2-sol": expected,
+        "gpt-6-astra": expected,
     }
-    assert registry.resolve_call("codex", effort="low").effort == "low"
-    assert registry.resolve_call("codex", effort="xhigh").effort == "xhigh"
+    for effort in ("low", "xhigh", "max"):
+        assert registry.resolve_call("codex", effort=effort).effort == effort
     for model in codex.preset_models:
-        for effort in ("none", "minimal", "max", "ultra"):
-            with pytest.raises(RegistryError, match=r"allowed: low, medium, high, xhigh \("):
+        for effort in ("none", "minimal", "ultra"):
+            with pytest.raises(RegistryError, match=r"allowed: low, medium, high, xhigh, max \("):
                 registry.resolve_call("codex", model=model, effort=effort)
 
     # Models without a row use the scale alone.
@@ -895,7 +901,23 @@ def test_shipped_codex_preset_rows_reject_unsupported_efforts(tmp_path: Path) ->
         registry.resolve_call("codex", model="gpt-5.6-unlisted", effort="xhigh").effort == "xhigh"
     )
     # Unlisted models are not constrained by another model's static row.
-    assert registry.resolve_call("codex", model="gpt-5.6-unlisted", effort="max").effort == "max"
+    assert (
+        registry.resolve_call("codex", model="gpt-5.6-unlisted", effort="ultra").effort == "ultra"
+    )
+
+
+def test_shipped_presets_resolve_with_efforts_allowed_by_their_model_rows(tmp_path: Path) -> None:
+    registry = AgentRegistry(tmp_path / "agents")
+
+    for adapter_name in ("claude", "codex", "grok", "agy"):
+        adapter = registry.resolve(adapter_name)
+        assert adapter.presets, adapter_name
+        for preset_name, preset in adapter.presets.items():
+            call = registry.resolve_call(adapter_name, model=preset_name)
+            assert (call.model, call.effort) == (preset.model, preset.effort)
+            row = adapter.effort_by_model.get(preset.model)
+            if row is not None:
+                assert preset.effort in row
 
 
 def test_shipped_codex_astra_row_allows_max_but_not_ultra(tmp_path: Path) -> None:
@@ -1204,7 +1226,7 @@ def test_agy_shipped_contract(tmp_path: Path) -> None:
         select_mode(entry.modes, "none")
     assert select_mode(entry.modes, "read", "plan")[0] == "plan"
     for preset, model, effort in [
-        ("fast", "gemini-3.8-flash", "medium"),
+        ("fast", "gemini-4-hydrogen", "medium"),
         ("standard", "gemini-4-neon", "high"),
         ("max", "gemini-4-neon", "xhigh"),
     ]:

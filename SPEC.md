@@ -525,7 +525,7 @@ An adapter TOML shipped in the package or defined locally supplies `command`, op
 
 ```toml
 extends = "codex"
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 effort = "xhigh"
 permissions = "execute"
 home = "~/.codex-openrouter"

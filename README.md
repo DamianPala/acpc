@@ -153,7 +153,7 @@ A named TOML entry bundles model, effort, permissions, an optional mode override
 ```toml
 # ~/.acpc/agents/builder.toml — hand-editable; `agents create` scaffolds this
 extends = "codex"
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 effort = "xhigh"
 permissions = "execute"
 home = "~/.codex-openrouter"

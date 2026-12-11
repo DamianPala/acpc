@@ -94,20 +94,20 @@ def test_allowlist_intersects_only_applicable_rows(
 @pytest.mark.parametrize("observed", [False, True])
 def test_shipped_row_yields_to_observation(state_root: Path, observed: bool) -> None:
     if observed:
-        observe(state_root, "codex", "gpt-5.6-sol", ["ultra"])
+        observe(state_root, "codex", "gpt-6.2-sol", ["ultra"])
     result = invoke(
-        "resolve", "codex", "--model", "gpt-5.6-sol", "--permissions", "execute", "--json"
+        "resolve", "codex", "--model", "gpt-6.2-sol", "--permissions", "execute", "--json"
     )
     effort = json.loads(result.stdout)["resolved"]["effort"]
     assert effort["levels"] == {
-        "values": ["ultra"] if observed else ["low", "medium", "high", "xhigh"],
+        "values": ["ultra"] if observed else ["low", "medium", "high", "xhigh", "max"],
         "bounded_by": ["scale", "advertised" if observed else "shipped"],
     }
     accepted = invoke(
         "resolve",
         "codex",
         "--model",
-        "gpt-5.6-sol",
+        "gpt-6.2-sol",
         "--effort",
         "ultra",
         "--permissions",
@@ -333,14 +333,14 @@ def test_variant_row_overrides_parent_and_keeps_operator_origin(
     state_root: Path,
     overlay: bool,
 ) -> None:
-    observe(state_root, "codex", "gpt-5.6-sol", ["low", "high", "ultra"])
+    observe(state_root, "codex", "gpt-6.2-sol", ["low", "high", "ultra"])
     if overlay:
         (state_root / "agents/codex.toml").write_text(
-            '[effort_by_model]\n"gpt-5.6-sol" = ["high"]\n'
+            '[effort_by_model]\n"gpt-6.2-sol" = ["high"]\n'
         )
     (state_root / "agents/child.toml").write_text(
-        'extends = "codex"\nmodel = "gpt-5.6-sol"\n'
-        '[effort_by_model]\n"gpt-5.6-sol" = ["low", "ultra"]\n'
+        'extends = "codex"\nmodel = "gpt-6.2-sol"\n'
+        '[effort_by_model]\n"gpt-6.2-sol" = ["low", "ultra"]\n'
     )
     (state_root / "agents/grandchild.toml").write_text('extends = "child"\n')
     result = invoke("resolve", "grandchild", "--permissions", "execute", "--json")
@@ -355,9 +355,9 @@ def test_variant_row_overrides_parent_and_keeps_operator_origin(
 
 
 def test_an_override_of_a_shipped_adapter_is_an_operator_row(state_root: Path) -> None:
-    observe(state_root, "codex", "gpt-5.6-sol", ["low", "high", "ultra"])
-    (state_root / "agents/codex.toml").write_text('[effort_by_model]\n"gpt-5.6-sol" = ["high"]\n')
-    args = ("resolve", "codex", "--model", "gpt-5.6-sol", "--permissions", "execute")
+    observe(state_root, "codex", "gpt-6.2-sol", ["low", "high", "ultra"])
+    (state_root / "agents/codex.toml").write_text('[effort_by_model]\n"gpt-6.2-sol" = ["high"]\n')
+    args = ("resolve", "codex", "--model", "gpt-6.2-sol", "--permissions", "execute")
     levels = json.loads(invoke(*args, "--json").stdout)["resolved"]["effort"]["levels"]
     assert levels == {"values": ["high"], "bounded_by": ["scale", "advertised", "entry"]}
     refused = invoke(*args, "--effort", "low")
@@ -396,7 +396,7 @@ def test_cli_effort_route_spawns_without_an_effort_flag(state_root: Path) -> Non
 
 
 def test_agy_refuses_unavailable_shipped_effort() -> None:
-    result = invoke("resolve", "agy", "--model", "gemini-4-argon", "--effort", "xhigh", "--json")
+    result = invoke("resolve", "agy", "--model", "gemini-4-carbon", "--effort", "xhigh", "--json")
     assert result.exit_code == 2
     assert json.loads(result.stderr.splitlines()[-1])["error"]["kind"] == "invalid_input"
-    assert "gemini-4-argon" in result.stderr
+    assert "gemini-4-carbon" in result.stderr
