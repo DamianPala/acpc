@@ -3,11 +3,6 @@ author = "Google"
 description = "Google Antigravity CLI ACP agent (stdio)."
 # Multi-word: the TUI is bare `agy`; the ACP server is `agy acp` (ACP v1,
 # stdio). Measured 2026-11-23 against agy 1.5.15 on a personal Google sign-in.
-#
-# Google's consumer terms restrict third-party coding agents that drive agy on
-# a personal sign-in (Antigravity Additional Terms and FAQ, as read
-# 2026-11-23). Read them before dispatching agy from another agent; an API key
-# or a Google Cloud sign-in is the route Google names for that.
 command = "agy acp"
 # No install_command: the vendor installer is curl | bash, not a trusted
 # one-liner for `acpc install`.
