@@ -2,6 +2,8 @@
 
 ## Now
 
+**Host Claude adapter updated 2026-11-24.** `claude-agent-acp` 0.89.1 rejected `claude-fable-5-2` at model selection. Installed 0.108.0, the newest version within the host's seven-day npm cooldown. In an isolated acpc state root, `agents check expert-fable` passed and a live subscription turn succeeded with `served_model: claude-fable-5-2` and exact usage. Stopped the idle host `expert-fable` daemon so the next run starts the new adapter. acpc 1.3.0 logs an unhandled `auth/status_update` notification during the connection check, which still passes.
+
 **1.3.0 released 2026-11-23** (`v1.3.0` = `695eda3`: slice `38808e9`, bump `da19246`, CHANGELOG
 `695eda3`; release page up; gate green on ubuntu and macos on the bump commit; host and the
 `ai-lab` container run 1.3.0; branch `feat/agy-adapter` and its worktree are gone; Damian said
