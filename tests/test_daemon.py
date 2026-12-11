@@ -2368,6 +2368,29 @@ def test_a_daemon_reduces_a_one_shot_session_and_wait_delivers_once(
     assert status["retained"] is False and status["status"] == "succeeded"
 
 
+def test_daemon_ignores_unknown_adapter_notifications_in_its_log(
+    state_root: Path, live_daemon: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ACPC_MOCK_AUTH_STATUS_UPDATE", "1")
+    cli = CliRunner()
+
+    started = cli.invoke(
+        main,
+        ["run", "mock", "unknown-note:hello", "--bg", "--json"],
+        catch_exceptions=False,
+    )
+    assert started.exit_code == vocab.EXIT_OK, started.stderr
+    session_id = json.loads(started.stdout)["session_id"]
+
+    waited = cli.invoke(main, ["wait", session_id, "--json"], catch_exceptions=False)
+
+    assert waited.exit_code == vocab.EXIT_OK, waited.stderr
+    assert json.loads(waited.stdout)["answer"] == "hello"
+    log_path = daemon.log_path_for_target(target())
+    log = log_path.read_text(encoding="utf-8")
+    assert all(marker not in log for marker in ("Traceback", "Unhandled error", "Method not found"))
+
+
 def test_a_late_adapter_update_never_writes_into_a_reduced_session(
     state_root: Path, live_daemon: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

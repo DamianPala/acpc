@@ -131,12 +131,17 @@ class DriverClient:
         pass
 
 
-def _spawn_mock(client: DriverClient, tmp_path: Path):
+def _spawn_mock(
+    client: DriverClient,
+    tmp_path: Path,
+    *,
+    extra_env: dict[str, str] | None = None,
+):
     return spawn_adapter(
         client,
         sys.executable,
         MOCK_AGENT_SCRIPT,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), **(extra_env or {})},
         cwd=str(tmp_path),
     )
 
@@ -166,6 +171,69 @@ def test_initialize_prompt_answer_round_trip(tmp_path: Path) -> None:
                 lambda: "hello round trip" in "".join(client.message_chunks),
                 message="the echoed answer chunk",
             )
+
+    asyncio.run(scenario())
+
+
+def test_auth_status_update_knob_sends_the_raw_notification(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        client = DriverClient()
+        event_file = tmp_path / "mock-events.ndjson"
+        async with _spawn_mock(
+            client,
+            tmp_path,
+            extra_env={
+                "ACPC_MOCK_AUTH_STATUS_UPDATE": "1",
+                "ACPC_MOCK_EVENT_FILE": str(event_file),
+            },
+        ) as (conn, _process):
+            await conn.initialize(protocol_version=PROTOCOL_VERSION)
+            await eventually(
+                lambda: (
+                    event_file.exists()
+                    and "notification:auth/status_update:" in event_file.read_text(encoding="utf-8")
+                ),
+                message="auth/status_update notification",
+            )
+
+            assert 'notification:auth/status_update:{"state": "authenticated"}' in (
+                event_file.read_text(encoding="utf-8")
+            )
+
+    asyncio.run(scenario())
+
+
+def test_unknown_note_trigger_sends_raw_notification_and_echoes_text(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        client = DriverClient()
+        event_file = tmp_path / "mock-events.ndjson"
+        async with _spawn_mock(
+            client,
+            tmp_path,
+            extra_env={"ACPC_MOCK_EVENT_FILE": str(event_file)},
+        ) as (conn, _process):
+            await conn.initialize(protocol_version=PROTOCOL_VERSION)
+            session = await conn.new_session(cwd=str(tmp_path))
+            await conn.prompt(
+                session_id=session.session_id,
+                prompt=[text_block("unknown-note:hello")],
+            )
+            await eventually(
+                lambda: client.message_chunks == ["hello"],
+                message="unknown-note echo",
+            )
+            await eventually(
+                lambda: (
+                    event_file.exists()
+                    and "notification:vendor/unknown_note:"
+                    in event_file.read_text(encoding="utf-8")
+                ),
+                message="vendor/unknown_note notification",
+            )
+
+            events = event_file.read_text(encoding="utf-8")
+            assert 'notification:vendor/unknown_note:{"text": "hello"}' in events
+            assert 'notification:elicitation/complete:{"elicitationId": "hello"}' in events
 
     asyncio.run(scenario())
 

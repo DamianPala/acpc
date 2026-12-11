@@ -1,6 +1,8 @@
 """Behavioral tests for the ``agents`` family and ``install``."""
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -115,6 +117,38 @@ def test_agents_check_without_name_is_a_bounded_collection(cli: CliRunner) -> No
     assert set(payload) == {"items", "has_more"}
     assert len(payload["items"]) <= 1
     assert isinstance(payload["has_more"], bool)
+
+
+def test_agents_check_ignores_unknown_auth_status_notification(
+    state_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ACPC_MOCK_AUTH_STATUS_UPDATE", "1")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from acpc.cli import main; main()",
+            "agents",
+            "check",
+            "mock",
+            "--json",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        env=os.environ.copy(),
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == vocab.EXIT_OK, result.stderr
+    assert json.loads(result.stdout)["items"][0]["ok"] is True
+    assert all(
+        marker not in result.stderr
+        for marker in ("Traceback", "Unhandled error", "Method not found")
+    )
 
 
 def test_agents_list_reports_has_more_past_the_default_limit(

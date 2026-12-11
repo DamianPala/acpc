@@ -25,11 +25,48 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from acp.client import ClientSideConnection
+from acp.meta import CLIENT_METHODS
+from acp.task.dispatcher import (
+    DefaultMessageDispatcher,
+    MessageDispatcher,
+    NotificationRunner,
+    RequestRunner,
+)
+from acp.task.queue import MessageQueue
+from acp.task.state import MessageStateStore
+from acp.task.supervisor import TaskSupervisor
 
 from acpc.proc import kill_process_tree, process_group_kwargs
 
 NDJSON_STREAM_LIMIT = 10_485_760  # 10 MB; asyncio default (64 KB) too small for NDJSON frames
 _EXIT_TIMEOUT = 1.0
+# The notifications acpc's client handles. The library also knows methods it
+# gives a client no working route for (requests sent as notifications, the
+# draft elicitation/complete); those are dropped like any other unknown one.
+_HANDLED_NOTIFICATIONS = frozenset({CLIENT_METHODS["session_update"]})
+
+
+def _dispatcher_factory(
+    queue: MessageQueue,
+    supervisor: TaskSupervisor,
+    state: MessageStateStore,
+    request_runner: RequestRunner,
+    notification_runner: NotificationRunner,
+) -> MessageDispatcher:
+    async def handle_notification(message: dict[str, Any]) -> None:
+        method = message.get("method")
+        if not isinstance(method, str):
+            return
+        if method.startswith("_") or method in _HANDLED_NOTIFICATIONS:
+            await notification_runner(message)
+
+    return DefaultMessageDispatcher(
+        queue=queue,
+        supervisor=supervisor,
+        store=state,
+        request_runner=request_runner,
+        notification_runner=handle_notification,
+    )
 
 
 async def _close_acp_connection(conn: ClientSideConnection) -> None:
@@ -121,7 +158,12 @@ async def spawn_adapter(
         await process.wait()
         raise RuntimeError("failed to create stdio pipes for agent process")
 
-    conn = ClientSideConnection(client, process.stdin, process.stdout)
+    conn = ClientSideConnection(
+        client,
+        process.stdin,
+        process.stdout,
+        dispatcher_factory=_dispatcher_factory,
+    )
     stderr_task = (
         asyncio.create_task(
             _forward_stderr(process.stderr),

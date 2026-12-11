@@ -321,6 +321,7 @@ The global `--color auto|always|never` policy affects human text only. The prece
 stdout carries only the selected result: the answer, a machine document, a record stream, or the acceptance receipt from `--background`.
 `--output-file` leaves stdout empty and writes the exact payload of the selected format to the file, on success and on a failure that returns a result. A call that returns no result creates no file.
 stderr carries acpc metadata, summaries, footers, diagnostics and adapter noise according to the command.
+A notification from the adapter whose method acpc does not handle, such as the draft ACP `auth/status_update`, is ignored: it changes no state and adds nothing to stderr, the transcript or the daemon log.
 A log footer never contaminates a prose or NDJSON stdout stream.
 
 ### Success documents

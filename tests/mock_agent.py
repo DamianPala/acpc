@@ -27,6 +27,9 @@ Exact-prefix triggers (donor design, for precise timing control in tests):
 - ``chunkhold:PATH`` emit two spaced usage updates, hold until PATH exists
 - ``large:N``        answer with N kilobytes of ASCII
 - ``multi:TEXT``     history-aware echo, supports session/load
+- ``unknown-note:TEXT`` send ``vendor/unknown_note`` with ``{"text": TEXT}`` and
+  ``elicitation/complete`` (a method the library names and acpc does not
+  handle), then echo TEXT
 - ``burst:a|b|c``    several message chunks back to back
 - ``burst-commands:a|b`` send ``available_commands_update`` between message chunks
 - ``tool:TITLE``     one completed read-kind tool call
@@ -84,6 +87,9 @@ response; ``ACPC_MOCK_ADVERTISE_CLOSE=1`` advertises ``session/close`` and
 ``ACPC_MOCK_IGNORE_CANCEL=1`` drops every ``session/cancel`` notification on
 the floor: the running scenario's own timer is the only thing that ends the
 turn, which is what a cancel-deadline test needs.
+
+``ACPC_MOCK_AUTH_STATUS_UPDATE=1`` sends the draft ``auth/status_update``
+notification with ``{"state": "authenticated"}`` just after ``initialize``.
 
 Usage-limit simulation (slice 17), checked before every scenario, exact-prefix
 triggers included: ``ACPC_MOCK_LIMIT_PROMPTS=N`` fails the first N
@@ -509,6 +515,10 @@ class MockAgent(Agent):
         if raw_delay:
             await asyncio.sleep(float(raw_delay))
         self._initialized = True
+        if os.environ.get("ACPC_MOCK_AUTH_STATUS_UPDATE") == "1":
+            asyncio.create_task(
+                self._send_raw_notification("auth/status_update", {"state": "authenticated"})
+            )
         session_capabilities: SessionCapabilities | None = None
         if os.environ.get("ACPC_MOCK_ADVERTISE_LIST", "1") == "1":
             session_capabilities = SessionCapabilities(list=SessionListCapabilities())
@@ -1058,6 +1068,13 @@ class MockAgent(Agent):
                 if index == 0:
                     await self._send_commands_update(session_id, delayed=False)
                 await asyncio.sleep(0)
+            return PromptResponse(stop_reason="end_turn")
+
+        if prompt_text.startswith("unknown-note:"):
+            text = prompt_text.split(":", 1)[1]
+            await self._send_raw_notification("vendor/unknown_note", {"text": text})
+            await self._send_raw_notification("elicitation/complete", {"elicitationId": text})
+            await self._send_text(session_id, text)
             return PromptResponse(stop_reason="end_turn")
 
         if prompt_text.startswith("burst:"):
@@ -1885,6 +1902,11 @@ class MockAgent(Agent):
 
     async def ext_notification(self, method: str, params: dict[str, Any]) -> None:
         pass
+
+    async def _send_raw_notification(self, method: str, params: dict[str, Any]) -> None:
+        self._record_event(f"notification:{method}:{json.dumps(params, sort_keys=True)}")
+        raw_connection = cast(Any, self._conn)._conn
+        await raw_connection.send_notification(method, params)
 
 
 async def main() -> None:

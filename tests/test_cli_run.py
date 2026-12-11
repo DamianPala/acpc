@@ -764,6 +764,67 @@ def test_blocking_run_emits_the_early_line_before_a_slow_turn_finishes(
     assert "waited 2s" in stdout
 
 
+def test_blocking_run_ignores_unknown_adapter_notifications(
+    state_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ACPC_MOCK_AUTH_STATUS_UPDATE", "1")
+    (state_root / "daemon").write_text("force direct fallback", encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from acpc.cli import main; main()",
+            "run",
+            "mock",
+            "unknown-note:hello",
+            "--json",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        env=os.environ.copy(),
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == vocab.EXIT_OK, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["answer"] == "hello"
+    assert payload["status"] == "succeeded"
+    assert all(
+        marker not in result.stderr
+        for marker in ("Traceback", "Unhandled error", "Method not found")
+    )
+
+    transcript = sessions.transcript_path(payload["session_id"]).read_text(encoding="utf-8")
+    events = [json.loads(line) for line in transcript.splitlines() if line]
+    assert not any(event.get("type") == "error" for event in events)
+    assert "vendor/unknown_note" not in transcript
+    assert "auth/status_update" not in transcript
+
+
+def test_ignoring_unknown_notifications_preserves_handled_session_updates(
+    cli: CliRunner, state_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ACPC_MOCK_AUTH_STATUS_UPDATE", "1")
+
+    result = invoke(cli, "run", "mock", "burst:a|b", "--json", "--quiet")
+
+    assert result.exit_code == vocab.EXIT_OK, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["answer"] == "ab"
+    assert payload["status"] == "succeeded"
+    transcript = sessions.transcript_path(payload["session_id"]).read_text(encoding="utf-8")
+    messages = [
+        event["text"]
+        for event in (json.loads(line) for line in transcript.splitlines() if line)
+        if event.get("type") == "msg"
+    ]
+    assert messages == ["ab"]
+
+
 def test_background_run_does_not_emit_the_early_line(cli: CliRunner, live_daemon: None) -> None:
     result = invoke(cli, "run", "mock", "echo:background", "--bg")
 
